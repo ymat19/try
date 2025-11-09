@@ -863,7 +863,14 @@ if __FILE__ == $0
   end
 
   def cmd_init!(args, tries_path)
-    script_path = File.expand_path($0)
+    # Use wrapper binary (Nix, etc.) if available; otherwise use ruby
+    if ENV['WRAPPER_BINARY_PATH']
+      script_path = ENV['WRAPPER_BINARY_PATH']
+      script_cmd = "'#{script_path}'"
+    else
+      script_path = File.expand_path($0)
+      script_cmd = "/usr/bin/env ruby '#{script_path}'"
+    end
 
     if args[0] && args[0].start_with?('/')
       tries_path = File.expand_path(args.shift)
@@ -872,14 +879,14 @@ if __FILE__ == $0
     path_arg = tries_path ? " --path \"#{tries_path}\"" : ""
     bash_or_zsh_script = <<~SHELL
       try() {
-        script_path='#{script_path}'
+        script_cmd=#{script_cmd}
         # Check if first argument is a known command
         case "$1" in
           clone|worktree|init)
-            cmd=$(/usr/bin/env ruby "$script_path"#{path_arg} "$@" 2>/dev/tty)
+            cmd=$(eval "$script_cmd"#{path_arg} '"$@"' 2>/dev/tty)
             ;;
           *)
-            cmd=$(/usr/bin/env ruby "$script_path" cd#{path_arg} "$@" 2>/dev/tty)
+            cmd=$(eval "$script_cmd" cd#{path_arg} '"$@"' 2>/dev/tty)
             ;;
         esac
         rc=$?
@@ -896,13 +903,13 @@ if __FILE__ == $0
 
     fish_script = <<~SHELL
       function try
-        set -l script_path "#{script_path}"
+        set -l script_cmd #{script_cmd}
         # Check if first argument is a known command
         switch $argv[1]
           case clone worktree init
-            set -l cmd (/usr/bin/env ruby "$script_path"#{path_arg} $argv 2>/dev/tty | string collect)
+            set -l cmd (eval "$script_cmd"#{path_arg} $argv 2>/dev/tty | string collect)
           case '*'
-            set -l cmd (/usr/bin/env ruby "$script_path" cd#{path_arg} $argv 2>/dev/tty | string collect)
+            set -l cmd (eval "$script_cmd" cd#{path_arg} $argv 2>/dev/tty | string collect)
         end
         set -l rc $status
         if test $rc -eq 0

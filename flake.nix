@@ -77,7 +77,8 @@
             chmod +x $out/bin/try
 
             wrapProgram $out/bin/try \
-              --prefix PATH : ${ruby}/bin
+              --prefix PATH : ${ruby}/bin \
+              --set WRAPPER_BINARY_PATH $out/bin/try
           '';
 
           meta = with pkgs.lib; {
